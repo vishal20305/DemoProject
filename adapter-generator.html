@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Spring Boot Adapter Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root {
+  --bg:       #0b0d12;
+  --bg2:      #11141c;
+  --bg3:      #181c27;
+  --bg4:      #1e2233;
+  --border:   rgba(255,255,255,0.07);
+  --border2:  rgba(255,255,255,0.13);
+  --text:     #e2e0ef;
+  --muted:    #6b6980;
+  --accent:   #5b8dee;
+  --accent2:  #00d4a0;
+  --amber:    #f5a623;
+  --red:      #ff6b6b;
+  --purple:   #a78bfa;
+  --mono:     'IBM Plex Mono', monospace;
+  --sans:     'DM Sans', sans-serif;
+  --display:  'Syne', sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;min-height:100vh;overflow-x:hidden;}
+
+/* ── HEADER ── */
+.header{
+  padding:18px 32px;
+  border-bottom:1px solid var(--border);
+  background:var(--bg2);
+  display:flex;align-items:center;gap:16px;
+  position:sticky;top:0;z-index:200;
+}
+.logo{font-family:var(--display);font-size:16px;font-weight:800;color:var(--accent);letter-spacing:-0.02em;}
+.logo span{color:var(--accent2);}
+.header-sub{font-family:var(--mono);font-size:11px;color:var(--muted);}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+.step-indicator{font-family:var(--mono);font-size:11px;color:var(--muted);}
+.step-indicator b{color:var(--accent);}
+
+/* ── PROGRESS BAR ── */
+.progress-bar{height:2px;background:var(--border);position:relative;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width 0.4s ease;width:0%;}
+
+/* ── LAYOUT ── */
+.layout{display:grid;grid-template-columns:260px 1fr 300px;min-height:calc(100vh - 57px);}
+
+/* ── LEFT NAV ── */
+.nav{border-right:1px solid var(--border);background:var(--bg2);padding:20px 0;}
+.nav-group-label{font-family:var(--mono);font-size:9px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);padding:0 20px;margin:16px 0 6px;}
+.nav-item{
+  display:flex;align-items:center;gap:10px;
+  padding:8px 20px;font-size:13px;color:var(--muted);
+  cursor:pointer;transition:background 0.15s,color 0.15s;
+  border-left:2px solid transparent;
+}
+.nav-item:hover{background:var(--bg3);color:var(--text);}
+.nav-item.active{color:var(--accent);border-left-color:var(--accent);background:rgba(91,141,238,0.06);}
+.nav-item.done{color:var(--accent2);}
+.nav-item.done .nav-dot{background:var(--accent2);}
+.nav-dot{width:6px;height:6px;border-radius:50%;background:var(--border2);flex-shrink:0;transition:background 0.2s;}
+.nav-item.active .nav-dot{background:var(--accent);}
+
+/* ── MAIN ── */
+.main{padding:32px 40px;overflow-y:auto;max-height:calc(100vh - 57px);}
+.group-title{font-family:var(--display);font-size:20px;font-weight:800;letter-spacing:-0.02em;margin-bottom:4px;}
+.group-desc{font-size:13px;color:var(--muted);margin-bottom:28px;line-height:1.6;}
+
+/* ── QUESTION CARD ── */
+.q-card{
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:10px;padding:18px 20px;margin-bottom:14px;
+  transition:border-color 0.2s;
+}
+.q-card:focus-within{border-color:rgba(91,141,238,0.4);}
+.q-label{
+  font-family:var(--mono);font-size:11px;font-weight:500;
+  color:var(--accent);margin-bottom:8px;
+  display:flex;align-items:center;gap:8px;
+}
+.q-required{color:var(--red);font-size:10px;}
+.q-conditional{color:var(--amber);font-size:10px;font-style:italic;}
+.q-text{font-size:13.5px;font-weight:500;color:var(--text);margin-bottom:10px;line-height:1.5;}
+.q-hint{font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.55;}
+
+/* inputs */
+.q-input, .q-select, .q-textarea{
+  width:100%;background:var(--bg4);border:1px solid var(--border);
+  border-radius:6px;padding:9px 12px;
+  font-family:var(--sans);font-size:13px;color:var(--text);
+  outline:none;transition:border-color 0.15s;
+}
+.q-textarea{font-family:var(--mono);font-size:11.5px;resize:vertical;line-height:1.6;}
+.q-input:focus,.q-select:focus,.q-textarea:focus{border-color:rgba(91,141,238,0.5);}
+.q-input::placeholder,.q-textarea::placeholder{color:var(--muted);}
+.q-select option{background:var(--bg3);}
+
+/* radio/checkbox group */
+.q-options{display:flex;flex-direction:column;gap:7px;}
+.q-option{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 12px;border-radius:7px;
+  border:1px solid var(--border);background:var(--bg4);
+  cursor:pointer;transition:border-color 0.15s,background 0.15s;
+  font-size:13px;
+}
+.q-option:hover{border-color:var(--border2);background:var(--bg3);}
+.q-option.selected{border-color:rgba(91,141,238,0.5);background:rgba(91,141,238,0.08);color:var(--accent);}
+.q-option.selected .opt-radio{border-color:var(--accent);background:var(--accent);}
+.q-option.selected .opt-check{border-color:var(--accent);background:var(--accent);}
+.opt-radio{
+  width:14px;height:14px;border-radius:50%;
+  border:1.5px solid var(--border2);flex-shrink:0;
+  transition:background 0.15s,border-color 0.15s;
+  position:relative;
+}
+.opt-radio.checked::after{content:'';position:absolute;top:50%;left:50%;width:5px;height:5px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);}
+.opt-check{
+  width:14px;height:14px;border-radius:3px;
+  border:1.5px solid var(--border2);flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  transition:background 0.15s,border-color 0.15s;
+}
+.opt-check.checked::after{content:'';width:7px;height:4px;border-left:1.5px solid #fff;border-bottom:1.5px solid #fff;transform:rotate(-45deg) translateY(-1px);display:block;}
+
+/* ── NAV BUTTONS ── */
+.btn-row{display:flex;gap:10px;margin-top:24px;align-items:center;}
+.btn-primary{
+  padding:10px 28px;border-radius:8px;cursor:pointer;
+  background:linear-gradient(135deg,var(--accent),#7c6cf7);
+  border:none;color:#fff;font-family:var(--display);font-size:14px;font-weight:700;
+  transition:opacity 0.15s,transform 0.1s;letter-spacing:0.01em;
+}
+.btn-primary:hover{opacity:0.88;transform:translateY(-1px);}
+.btn-primary:active{transform:scale(0.98);}
+.btn-secondary{
+  padding:10px 20px;border-radius:8px;cursor:pointer;
+  background:transparent;border:1px solid var(--border2);
+  color:var(--muted);font-size:13px;font-weight:500;
+  transition:background 0.15s,color 0.15s;
+}
+.btn-secondary:hover{background:var(--bg3);color:var(--text);}
+.btn-generate{
+  width:100%;padding:13px;border-radius:10px;cursor:pointer;
+  background:linear-gradient(135deg,#00d4a0,#0fb);
+  border:none;color:#051a14;font-family:var(--display);font-size:15px;font-weight:800;
+  transition:opacity 0.15s,transform 0.1s;letter-spacing:0.01em;margin-top:12px;
+}
+.btn-generate:hover{opacity:0.9;transform:translateY(-1px);}
+.btn-generate:disabled{opacity:0.35;cursor:not-allowed;transform:none;}
+
+/* ── RIGHT SIDEBAR ── */
+.sidebar{border-left:1px solid var(--border);background:var(--bg2);padding:20px;overflow-y:auto;max-height:calc(100vh - 57px);}
+.sb-title{font-family:var(--mono);font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:14px;}
+.summary-field{margin-bottom:10px;}
+.sf-label{font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:3px;}
+.sf-value{font-size:12px;color:var(--text);line-height:1.5;word-break:break-word;}
+.sf-empty{font-size:12px;color:var(--border2);font-style:italic;}
+.sb-divider{height:1px;background:var(--border);margin:14px 0;}
+
+/* ── SUMMARY CONFIRM ── */
+.confirm-box{
+  background:var(--bg3);border:1px solid rgba(91,141,238,0.3);
+  border-radius:10px;padding:18px 20px;
+}
+.confirm-title{font-family:var(--display);font-size:16px;font-weight:800;color:var(--accent);margin-bottom:14px;}
+.confirm-row{display:flex;gap:10px;margin-bottom:8px;font-size:12.5px;}
+.confirm-key{color:var(--muted);min-width:110px;font-family:var(--mono);font-size:11px;}
+.confirm-val{color:var(--text);flex:1;word-break:break-word;}
+
+/* ── GENERATION STATUS ── */
+.gen-log{
+  background:var(--bg);border:1px solid var(--border);
+  border-radius:8px;padding:14px 16px;margin-top:16px;
+  font-family:var(--mono);font-size:11px;color:var(--muted);
+  max-height:260px;overflow-y:auto;line-height:1.8;
+}
+.log-line{display:flex;gap:8px;align-items:baseline;}
+.log-ok{color:var(--accent2);}
+.log-wait{color:var(--amber);}
+.log-err{color:var(--red);}
+.spinner{display:inline-block;width:10px;height:10px;border:1.5px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin 0.7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ── API KEY INPUT ── */
+.apikey-wrap{
+  background:rgba(245,166,35,0.07);border:1px solid rgba(245,166,35,0.2);
+  border-left:3px solid var(--amber);border-radius:8px;
+  padding:12px 14px;margin-bottom:20px;
+}
+.apikey-label{font-family:var(--mono);font-size:10px;color:var(--amber);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:6px;}
+.apikey-input{
+  width:100%;background:var(--bg4);border:1px solid var(--border);
+  border-radius:6px;padding:8px 12px;
+  font-family:var(--mono);font-size:12px;color:var(--text);
+  outline:none;transition:border-color 0.15s;
+}
+.apikey-input:focus{border-color:rgba(245,166,35,0.4);}
+
+/* scrollbar */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:#1e2233;border-radius:99px;}
+
+/* hidden */
+.hidden{display:none!important;}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">ARCH<span>.</span>GEN</div>
+  <div class="header-sub">Spring Boot Adapter Generator · ARCH-MASTER-001 v2.0</div>
+  <div class="header-right">
+    <span class="step-indicator">Group <b id="hdr-step">1</b> of 8</span>
+  </div>
+</div>
+<div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+
+<div class="layout">
+
+<!-- ── LEFT NAV ── -->
+<div class="nav">
+  <div class="nav-group-label">Question Groups</div>
+  <div class="nav-item active" id="nav-0" onclick="jumpTo(0)"><div class="nav-dot"></div>Adapter Identity</div>
+  <div class="nav-item" id="nav-1" onclick="jumpTo(1)"><div class="nav-dot"></div>API Details</div>
+  <div class="nav-item" id="nav-2" onclick="jumpTo(2)"><div class="nav-dot"></div>Authentication</div>
+  <div class="nav-item" id="nav-3" onclick="jumpTo(3)"><div class="nav-dot"></div>Input Schema</div>
+  <div class="nav-item" id="nav-4" onclick="jumpTo(4)"><div class="nav-dot"></div>Output Schema</div>
+  <div class="nav-item" id="nav-5" onclick="jumpTo(5)"><div class="nav-dot"></div>API Chaining</div>
+  <div class="nav-item" id="nav-6" onclick="jumpTo(6)"><div class="nav-dot"></div>Optional Features</div>
+  <div class="nav-item" id="nav-7" onclick="jumpTo(7)"><div class="nav-dot"></div>Confirm & Generate</div>
+</div>
+
+<!-- ── MAIN ── -->
+<div class="main" id="main-area">
+
+  <!-- GROUP 0: Identity -->
+  <div class="group" id="g0">
+    <div class="group-title">Adapter Identity</div>
+    <div class="group-desc">Basic naming and description for your adapter. This is used across all generated files.</div>
+    <div class="q-card">
+      <div class="q-label">Q1 <span class="q-required">required</span></div>
+      <div class="q-text">What is the name of this adapter?</div>
+      <div class="q-hint">PascalCase — e.g. CustomerDetailsAdapter, OrderSummaryAdapter</div>
+      <input class="q-input" id="q-name" placeholder="e.g. CustomerDetailsAdapter" oninput="updateSummary()"/>
+    </div>
+    <div class="q-card">
+      <div class="q-label">Q2 <span class="q-required">required</span></div>
+      <div class="q-text">What is the base Java package name?</div>
+      <div class="q-hint">e.g. com.company.adapter.customer</div>
+      <input class="q-input" id="q-pkg" placeholder="e.g. com.company.adapter.customer" oninput="updateSummary()"/>
+    </div>
+    <div class="q-card">
+      <div class="q-label">Q3 <span class="q-required">required</span></div>
+      <div class="q-text">What does this adapter do in one sentence?</div>
+      <div class="q-hint">Used in README and code comments</div>
+      <input class="q-input" id="q-desc" placeholder="e.g. Fetches customer profile from CRM API" oninput="updateSummary()"/>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="next(0)">Next →</button>
+    </div>
+  </div>
+
+  <!-- GROUP 1: API Details -->
+  <div class="group hidden" id="g1">
+    <div class="group-title">API Details</div>
+    <div class="group-desc">Details about the external API your adapter will call.</div>
+    <div class="q-card">
+      <div class="q-label">Q4 <span class="q-required">required</span></div>
+      <div class="q-text">What is the full base URL of the external API?</div>
+      <input class="q-input" id="q-url" placeholder="https://api.example.com" oninput="updateSummary()"/>
+    </div>
+    <div class="q-card">
+      <div class="q-label">Q5 <span class="q-required">required</span></div>
+      <div class="q-text">What is the endpoint path?</div>
+      <div class="q-hint">Include path variables in {braces} — e.g. /v1/customers/{customerId}</div>
+      <input class="q-input" id="q-path" placeholder="/v1/customers/{customerId}" oninput="updateSummary()"/>
+    </div>
+    <div class="q-card">
+      <div class="q-label">Q6</div>
+      <div class="q-text">Are there any required query parameters?</div>
+      <div class="q-hint">Comma-separated, e.g. tenantCode, channel — or leave blank if none</div>
+      <input class="q-input" id="q-qparams" placeholder="e.g. tenantCode, channel (or leave blank)" oninput="updateSummary()"/>
+    </div>
+    <div class="q-card">
+      <div class="q-label">Q7 <span class="q-required">required</span></div>
+      <div class="q-text">What is the HTTP method?</div>
+      <div class="q-options" id="q-method">
+        <div class="q-option selected" onclick="selectOne('q-method',this,'GET')"><div class="opt-radio checked"></div>GET</div>
+        <div class="q-option" onclick="selectOne('q-method',this,'POST')"><div class="opt-radio"></div>POST</div>
+        <div class="q-option" onclick="selectOne('q-method',this,'PUT')"><div class="opt-radio"></div>PUT</div>
+        <div class="q-option" onclick="selectOne('q-method',this,'PATCH')"><div class="opt-radio"></div>PATCH</div>
+        <div class="q-option" onclick="selectOne('q-method',this,'DELETE')"><div class="opt-radio"></div>DELETE</div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="prev(1)">← Back</button>
+      <button class="btn-primary" onclick="next(1)">Next →</button>
+    </div>
+  </div>
+
+  <!-- GROUP 2: Auth -->
+  <div class="group hidden" id="g2">
+    <div class="group-title">Authentication</div>
+    <div class="group-desc">Select the auth type. Conditional fields will appear based on your selection.</div>
+    <div class="q-card">
+      <div class="q-label">Q9 <span class="q-required">required</span></div>
+      <div class="q-text">What authentication type does the external API use?</div>
+      <div class="q-options" id="q-auth">
+        <div class="q-option selected" onclick="selectOne('q-auth',this,'BEARER');toggleAuth()"><div class="opt-radio checked"></div>Bearer token → Authorization: Bearer {token}</div>
+        <div class="q-option" onclick="selectOne('q-auth',this,'API_KEY');toggleAuth()"><div class="opt-radio"></div>API Key header → X-API-Key: {key}</div>
+        <div class="q-option" onclick="selectOne('q-auth',this,'BASIC_AUTH');toggleAuth()"><div class="opt-radio"></div>Basic Auth → username + password</div>
+        <div class="q-option" onclick="selectOne('q-auth',this,'NONE');toggleAuth()"><div class="opt-radio"></div>No authentication</div>
+      </div>
+    </div>
+    <div class="q-card" id="auth-bearer">
+      <div class="q-label">Q10 <span class="q-conditional">Bearer only</span></div>
+      <div class="q-text">Spring property placeholder for the Bearer token?</div>
+      <input class="q-input" id="q-bearer" placeholder="${adapter.auth.token}" value="${adapter.auth.token}" oninput="updateSummary()"/>
+    </div>
+    <div class="q-card hidden" id="auth-apikey">
+      <div class="q-label">Q11 <span class="q-conditional">API Key only</span></div>
+      <div class="q-text">Exact header name for the API key?</div>
+      <input class="q-input" id="q-apikey-header" placeholder="X-API-Key" style="margin-bottom:8px;" oninput="updateSummary()"/>
+      <div class="q-text" style="margin-top:8px;">Spring property placeholder for the key value?</div>
+      <input class="q-input" id="q-apikey-val" placeholder="${adapter.auth.api-key}" oninput="updateSummary()"/>
+    </div>
+    <div class="q-card hidden" id="auth-basic">
+      <div class="q-label">Q12 <span class="q-conditional">Basic Auth only</span></div>
+      <div class="q-text">Spring property placeholder for username?</div>
+      <input class="q-input" id="q-basic-user" placeholder="${adapter.auth.username}" style="margin-bottom:8px;" oninput="updateSummary()"/>
+      <div class="q-text" style="margin-top:8px;">Spring property placeholder for password?</div>
+      <input class="q-input" id="q-basic-pass" placeholder="${adapter.auth.password}" oninput="updateSummary()"/>
+    </div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="prev(2)">← Back</button>
+      <button class="btn-primary" onclick="next(2)">Next →</button>
+    </div>
+  </div>
+
+  <!-- GROUP 3: Input Schema -->
+  <div class="group hidden" id="g3">
+    <div class="group-title">Input Schema</div>
+    <div class="group-desc">Paste the schema your adapter receives as the incoming request body.</div>
+    <div class="q-card">
+      <div class="q-label">Q13 <span class="q-required">required</span></div>
+      <div class="q-text">Paste your INPUT schema</div>
+      <div class="q-hint">JSON Schema draft-07 or OpenAPI component schema (YAML/JSON)</div>
+      <textarea class="q-textarea" id="q-input-schema" rows="12" placeholder='{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "required": ["customerId"],
+  "properties": {
+    "customerId": { "type": "string", "format": "uuid" },
+    "tenantCode": { "type": "string", "maxLength": 10 },
+    "channel":    { "type": "string", "enum": ["WEB","MOBILE","API"] }
+  }
+}' oninput="updateSummary()"></textarea>
+    </div>
+    <div class="q-card">
+      <div class="q-label">Q14</div>
+      <div class="q-text">Any field type clarifications needed?</div>
+      <div class="q-hint">If any field is ambiguous (e.g. typed as "object" with no detail), specify it here. Leave blank if schema is clear.</div>
+      <textarea class="q-textarea" id="q-input-clarify" rows="3" placeholder="e.g. address field is a nested object with street (String), city (String), pinCode (String, pattern: ^[0-9]{6}$)"></textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="prev(3)">← Back</button>
+      <button class="btn-primary" onclick="next(3)">Next →</button>
+    </div>
+  </div>
+
+  <!-- GROUP 4: Output Schema -->
+  <div class="group hidden" id="g4">
+    <div class="group-title">Output Schema</div>
+    <div class="group-desc">Paste the schema your adapter returns as the response.</div>
+    <div class="q-card">
+      <div class="q-label">Q15 <span class="q-required">required</span></div>
+      <div class="q-text">Paste your OUTPUT schema</div>
+      <div class="q-hint">JSON Schema draft-07 or OpenAPI component schema (YAML/JSON)</div>
+      <textarea class="q-textarea" id="q-output-schema" rows="14" placeholder='{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "required": ["customerId","fullName","email"],
+  "properties": {
+    "customerId":    { "type": "string" },
+    "fullName":      { "type": "string" },
+    "email":         { "type": "string", "format": "email" },
+    "phone":         { "type": "string", "pattern": "^\\+?[0-9]{10,15}$" },
+    "accountStatus": { "type": "string", "enum": ["ACTIVE","SUSPENDED","CLOSED"] },
+    "createdAt":     { "type": "string", "format": "date-time" }
+  }
+}' oninput="updateSummary()"></textarea>
+    </div>
+    <div class="q-card">
+      <div class="q-label">Q16</div>
+      <div class="q-text">Any field type clarifications needed?</div>
+      <div class="q-hint">Specify nullable fields or any ambiguous types here. Leave blank if clear.</div>
+      <textarea class="q-textarea" id="q-output-clarify" rows="3" placeholder="e.g. phone is nullable, metadata is Map<String,Object>"></textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="prev(4)">← Back</button>
+      <button class="btn-primary" onclick="next(4)">Next →</button>
+    </div>
+  </div>
+
+  <!-- GROUP 5: Chaining -->
+  <div class="group hidden" id="g5">
+    <div class="group-title">API Chaining</div>
+    <div class="group-desc">Does this adapter need to call and combine results from multiple external APIs?</div>
+    <div class="q-card">
+      <div class="q-label">Q17 <span class="q-required">required</span></div>
+      <div class="q-text">Does this adapter chain multiple APIs?</div>
+      <div class="q-options" id="q-chain">
+        <div class="q-option selected" onclick="selectOne('q-chain',this,'no');toggleChain()"><div class="opt-radio checked"></div>No — single API only</div>
+        <div class="q-option" onclick="selectOne('q-chain',this,'yes');toggleChain()"><div class="opt-radio"></div>Yes — chain multiple APIs</div>
+      </div>
+    </div>
+    <div class="q-card hidden" id="chain-detail">
+      <div class="q-label">Q18–19 <span class="q-conditional">If chaining</span></div>
+      <div class="q-text">List each API in order and the field mapping between them</div>
+      <div class="q-hint">Format: API Name | Base URL | Endpoint | Auth type — one per line, then add CHAIN_MAPPING below</div>
+      <textarea class="q-textarea" id="q-chain-apis" rows="5" style="margin-bottom:10px;" placeholder="API 1: AccountAdapter | https://accounts.api.com | /v1/accounts/{id} | BEARER
+API 2: KycAdapter | https://kyc.api.com | /v1/kyc/{entityId} | BEARER"></textarea>
+      <div class="q-text" style="margin-top:8px;">Field mapping between APIs (CHAIN_MAPPING)</div>
+      <textarea class="q-textarea" id="q-chain-mapping" rows="3" placeholder="API1.response.customerId → API2.request.entityId"></textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="prev(5)">← Back</button>
+      <button class="btn-primary" onclick="next(5)">Next →</button>
+    </div>
+  </div>
+
+  <!-- GROUP 6: Optional Features -->
+  <div class="group hidden" id="g6">
+    <div class="group-title">Optional Features</div>
+    <div class="group-desc">Select everything you want included in the generated project.</div>
+    <div class="q-card">
+      <div class="q-label">Q20</div>
+      <div class="q-text">Which optional features should be included?</div>
+      <div class="q-options" id="q-features">
+        <div class="q-option" onclick="toggleCheck(this,'retry')"><div class="opt-check"></div>Retry logic (Spring Retry — max 3, exponential backoff)</div>
+        <div class="q-option" onclick="toggleCheck(this,'circuit')"><div class="opt-check"></div>Circuit breaker (Resilience4j)</div>
+        <div class="q-option" onclick="toggleCheck(this,'swagger')"><div class="opt-check"></div>Swagger / OpenAPI UI (springdoc)</div>
+        <div class="q-option" onclick="toggleCheck(this,'docker')"><div class="opt-check"></div>Docker support (Dockerfile + docker-compose.yml)</div>
+      </div>
+    </div>
+    <div class="q-card">
+      <div class="q-label">Q21</div>
+      <div class="q-text">Log request and response bodies at DEBUG level?</div>
+      <div class="q-hint">Auth header values are always masked regardless of this setting.</div>
+      <div class="q-options" id="q-logging">
+        <div class="q-option selected" onclick="selectOne('q-logging',this,'yes')"><div class="opt-radio checked"></div>Yes — log bodies (DEBUG)</div>
+        <div class="q-option" onclick="selectOne('q-logging',this,'no')"><div class="opt-radio"></div>No — headers and status only</div>
+      </div>
+    </div>
+    <div class="q-card">
+      <div class="q-label">Q22</div>
+      <div class="q-text">Include Postman environment variables (base_url, auth_token)?</div>
+      <div class="q-options" id="q-postman">
+        <div class="q-option selected" onclick="selectOne('q-postman',this,'yes')"><div class="opt-radio checked"></div>Yes</div>
+        <div class="q-option" onclick="selectOne('q-postman',this,'no')"><div class="opt-radio"></div>No</div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="prev(6)">← Back</button>
+      <button class="btn-primary" onclick="next(6)">Next →</button>
+    </div>
+  </div>
+
+  <!-- GROUP 7: Confirm & Generate -->
+  <div class="group hidden" id="g7">
+    <div class="group-title">Confirm & Generate</div>
+    <div class="group-desc">Review every answer below. Click <b>Generate ZIP</b> only when everything looks correct.</div>
+
+    <div class="apikey-wrap">
+      <div class="apikey-label">Anthropic API Key required</div>
+      <input class="apikey-input" id="api-key" type="password" placeholder="sk-ant-...  (never stored, used only for this session)"/>
+    </div>
+
+    <div class="confirm-box" id="confirm-box"></div>
+
+    <button class="btn-generate" id="gen-btn" onclick="generate()">⬇ Generate & Download ZIP</button>
+
+    <div class="gen-log hidden" id="gen-log"></div>
+
+    <div class="btn-row" style="margin-top:16px;">
+      <button class="btn-secondary" onclick="prev(7)">← Back &amp; Edit</button>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- ── RIGHT SIDEBAR ── -->
+<div class="sidebar">
+  <div class="sb-title">Live Summary</div>
+  <div class="summary-field"><div class="sf-label">Adapter name</div><div class="sf-value" id="s-name"><span class="sf-empty">—</span></div></div>
+  <div class="summary-field"><div class="sf-label">Package</div><div class="sf-value" id="s-pkg"><span class="sf-empty">—</span></div></div>
+  <div class="summary-field"><div class="sf-label">Description</div><div class="sf-value" id="s-desc"><span class="sf-empty">—</span></div></div>
+  <div class="sb-divider"></div>
+  <div class="summary-field"><div class="sf-label">API URL</div><div class="sf-value" id="s-url"><span class="sf-empty">—</span></div></div>
+  <div class="summary-field"><div class="sf-label">Endpoint</div><div class="sf-value" id="s-path"><span class="sf-empty">—</span></div></div>
+  <div class="summary-field"><div class="sf-label">HTTP method</div><div class="sf-value" id="s-method">GET</div></div>
+  <div class="sb-divider"></div>
+  <div class="summary-field"><div class="sf-label">Auth type</div><div class="sf-value" id="s-auth">BEARER</div></div>
+  <div class="sb-divider"></div>
+  <div class="summary-field"><div class="sf-label">Input schema</div><div class="sf-value" id="s-inschema"><span class="sf-empty">not provided yet</span></div></div>
+  <div class="summary-field"><div class="sf-label">Output schema</div><div class="sf-value" id="s-outschema"><span class="sf-empty">not provided yet</span></div></div>
+  <div class="sb-divider"></div>
+  <div class="summary-field"><div class="sf-label">API chaining</div><div class="sf-value" id="s-chain">No</div></div>
+  <div class="summary-field"><div class="sf-label">Optional features</div><div class="sf-value" id="s-features"><span class="sf-empty">none selected</span></div></div>
+</div>
+
+</div><!-- /layout -->
+
+<script>
+let current = 0;
+const answers = {
+  method: 'GET', auth: 'BEARER', chain: 'no',
+  logging: 'yes', postman: 'yes', features: []
+};
+
+function show(idx){
+  document.querySelectorAll('.group').forEach(g=>g.classList.add('hidden'));
+  document.getElementById('g'+idx).classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach((n,i)=>{
+    n.classList.toggle('active', i===idx);
+  });
+  current = idx;
+  document.getElementById('hdr-step').textContent = idx+1;
+  document.getElementById('prog').style.width = Math.round(((idx)/(7))*100)+'%';
+  if(idx===7) buildConfirm();
+}
+
+function next(from){
+  const ok = validate(from);
+  if(!ok) return;
+  document.getElementById('nav-'+from).classList.add('done');
+  show(from+1);
+}
+function prev(from){ show(from-1); }
+function jumpTo(idx){ show(idx); }
+
+function validate(idx){
+  if(idx===0){
+    if(!v('q-name')){ alert('Please enter the adapter name.'); return false; }
+    if(!v('q-pkg')){ alert('Please enter the base package.'); return false; }
+    if(!v('q-desc')){ alert('Please enter a one-sentence description.'); return false; }
+  }
+  if(idx===1){
+    if(!v('q-url')){ alert('Please enter the base API URL.'); return false; }
+    if(!v('q-path')){ alert('Please enter the endpoint path.'); return false; }
+  }
+  if(idx===3){
+    if(!v('q-input-schema')){ alert('Please paste the input schema.'); return false; }
+  }
+  if(idx===4){
+    if(!v('q-output-schema')){ alert('Please paste the output schema.'); return false; }
+  }
+  return true;
+}
+
+function v(id){ return document.getElementById(id).value.trim(); }
+
+function selectOne(groupId, el, val){
+  document.getElementById(groupId).querySelectorAll('.q-option').forEach(o=>{
+    o.classList.remove('selected');
+    o.querySelector('.opt-radio').classList.remove('checked');
+  });
+  el.classList.add('selected');
+  el.querySelector('.opt-radio').classList.add('checked');
+  answers[groupId.replace('q-','')] = val;
+  updateSummary();
+}
+
+function toggleCheck(el, key){
+  el.classList.toggle('selected');
+  const cb = el.querySelector('.opt-check');
+  cb.classList.toggle('checked');
+  if(el.classList.contains('selected')){
+    if(!answers.features.includes(key)) answers.features.push(key);
+  } else {
+    answers.features = answers.features.filter(f=>f!==key);
+  }
+  updateSummary();
+}
+
+function toggleAuth(){
+  const auth = answers.auth || 'BEARER';
+  document.getElementById('auth-bearer').classList.toggle('hidden', auth!=='BEARER');
+  document.getElementById('auth-apikey').classList.toggle('hidden', auth!=='API_KEY');
+  document.getElementById('auth-basic').classList.toggle('hidden', auth!=='BASIC_AUTH');
+}
+
+function toggleChain(){
+  const ch = answers.chain || 'no';
+  document.getElementById('chain-detail').classList.toggle('hidden', ch!=='yes');
+}
+
+function updateSummary(){
+  const set = (id, val) => {
+    const el = document.getElementById(id);
+    el.innerHTML = val ? val : '<span class="sf-empty">—</span>';
+  };
+  set('s-name', v('q-name'));
+  set('s-pkg', v('q-pkg'));
+  set('s-desc', v('q-desc'));
+  set('s-url', v('q-url'));
+  set('s-path', v('q-path'));
+  set('s-method', answers.method || 'GET');
+  set('s-auth', answers.auth || 'BEARER');
+  const inp = v('q-input-schema');
+  document.getElementById('s-inschema').innerHTML = inp
+    ? '<span style="color:var(--accent2);font-family:var(--mono);font-size:10px;">✓ provided ('+inp.split('\n').length+' lines)</span>'
+    : '<span class="sf-empty">not provided yet</span>';
+  const out = v('q-output-schema');
+  document.getElementById('s-outschema').innerHTML = out
+    ? '<span style="color:var(--accent2);font-family:var(--mono);font-size:10px;">✓ provided ('+out.split('\n').length+' lines)</span>'
+    : '<span class="sf-empty">not provided yet</span>';
+  set('s-chain', answers.chain==='yes' ? 'Yes — chained' : 'No');
+  const feats = answers.features;
+  document.getElementById('s-features').innerHTML = feats.length
+    ? feats.map(f=>'<span style="font-family:var(--mono);font-size:10px;color:var(--purple);">'+f+'</span>').join(' ')
+    : '<span class="sf-empty">none selected</span>';
+}
+
+function buildConfirm(){
+  const rows = [
+    ['Adapter name',   v('q-name')   || '—'],
+    ['Base package',   v('q-pkg')    || '—'],
+    ['Description',    v('q-desc')   || '—'],
+    ['API base URL',   v('q-url')    || '—'],
+    ['Endpoint path',  v('q-path')   || '—'],
+    ['Query params',   v('q-qparams')|| 'none'],
+    ['HTTP method',    answers.method || 'GET'],
+    ['Auth type',      answers.auth  || 'BEARER'],
+    ['Input schema',   v('q-input-schema') ? '✓ provided' : '✗ missing'],
+    ['Output schema',  v('q-output-schema')? '✓ provided' : '✗ missing'],
+    ['API chaining',   answers.chain==='yes' ? 'Yes' : 'No'],
+    ['Optional',       answers.features.length ? answers.features.join(', ') : 'none'],
+    ['Body logging',   answers.logging],
+    ['Postman env',    answers.postman],
+  ];
+  document.getElementById('confirm-box').innerHTML =
+    '<div class="confirm-title">Adapter Summary — confirm before generating</div>' +
+    rows.map(r=>`<div class="confirm-row"><div class="confirm-key">${r[0]}</div><div class="confirm-val">${r[1]}</div></div>`).join('');
+}
+
+function log(msg, type='wait'){
+  const box = document.getElementById('gen-log');
+  box.classList.remove('hidden');
+  box.innerHTML += `<div class="log-line"><span class="log-${type}">${type==='wait'?'<span class="spinner"></span>':type==='ok'?'✓':'✗'}</span><span>${msg}</span></div>`;
+  box.scrollTop = box.scrollHeight;
+}
+function logClear(){ document.getElementById('gen-log').innerHTML=''; }
+
+async function generate(){
+  const apiKey = document.getElementById('api-key').value.trim();
+  if(!apiKey){ alert('Please enter your Anthropic API key.'); return; }
+  if(!v('q-input-schema') || !v('q-output-schema')){ alert('Input and output schemas are required.'); return; }
+
+  document.getElementById('gen-btn').disabled = true;
+  logClear();
+
+  const adapterName = v('q-name') || 'MyAdapter';
+  const pkg         = v('q-pkg')  || 'com.adapter';
+  const desc        = v('q-desc');
+  const baseUrl     = v('q-url');
+  const endpoint    = v('q-path');
+  const qparams     = v('q-qparams');
+  const method      = answers.method  || 'GET';
+  const authType    = answers.auth    || 'BEARER';
+  const inputSchema = v('q-input-schema');
+  const outputSchema= v('q-output-schema');
+  const inClarify   = v('q-input-clarify');
+  const outClarify  = v('q-output-clarify');
+  const chaining    = answers.chain==='yes';
+  const chainApis   = v('q-chain-apis');
+  const chainMap    = v('q-chain-mapping');
+  const features    = answers.features;
+  const bodyLog     = answers.logging==='yes';
+  const postmanEnv  = answers.postman==='yes';
+  const kebab       = adapterName.replace(/([A-Z])/g,(m,l,i)=>(i?'-':'')+l.toLowerCase()).replace(/^-/,'');
+  const pkgPath     = pkg.replace(/\./g,'/');
+
+  const systemPrompt = `You are a senior Java architect. Generate ALL files for a complete, compilable Spring Boot 3.x Maven adapter project. Return ONLY a JSON object — no markdown, no explanation. The JSON must have a key "files" which is an array of objects, each with "path" (relative file path) and "content" (full file content as a string). Every Java file must be syntactically valid. No hardcoded secrets.`;
+
+  const userPrompt = `Generate a complete Spring Boot adapter project with these specs:
+
+ADAPTER_NAME: ${adapterName}
+BASE_PACKAGE: ${pkg}
+DESCRIPTION: ${desc}
+BASE_API_URL: ${baseUrl}
+ENDPOINT_PATH: ${endpoint}
+QUERY_PARAMS: ${qparams||'none'}
+HTTP_METHOD: ${method}
+AUTH_TYPE: ${authType}
+CHAINING: ${chaining?'yes - '+chainApis:'no'}
+CHAIN_MAPPING: ${chainMap||'n/a'}
+OPTIONAL_FEATURES: ${features.join(', ')||'none'}
+BODY_LOGGING: ${bodyLog}
+POSTMAN_ENV_VARS: ${postmanEnv}
+
+INPUT_SCHEMA:
+${inputSchema}
+${inClarify?'INPUT_CLARIFICATIONS:\n'+inClarify:''}
+
+OUTPUT_SCHEMA:
+${outputSchema}
+${outClarify?'OUTPUT_CLARIFICATIONS:\n'+outClarify:''}
+
+Rules:
+- Use Java 17 records for DTOs
+- Use jakarta.validation (not javax)
+- RestTemplate with connect/read timeout config
+- Auth interceptor that masks token in logs
+- GlobalExceptionHandler: AdapterClientException→400, AdapterServerException→502, AdapterTimeoutException→504, MethodArgumentNotValidException→422
+- 5 mandatory unit tests in ${adapterName}ServiceTest
+- application.yml with all REPLACE_ME placeholders
+- README.md with mvn spring-boot:run instruction
+- Postman collection v2.1 JSON with sample request/response
+- pom.xml: spring-boot-starter-web, validation, lombok, spring-boot-starter-test
+
+Return ONLY the JSON object: {"files":[{"path":"...","content":"..."},...]}`;
+
+  log('Calling Claude API to generate project files...');
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'
+      },
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:8000,
+        system: systemPrompt,
+        messages:[{role:'user',content: userPrompt}]
+      })
+    });
+
+    if(!resp.ok){
+      const err = await resp.json();
+      log('API error: '+(err.error?.message||resp.status),'err');
+      document.getElementById('gen-btn').disabled=false;
+      return;
+    }
+
+    const data = await resp.json();
+    const raw  = data.content[0].text;
+    log('Response received — parsing file list...','ok');
+
+    let parsed;
+    try {
+      const clean = raw.replace(/```json|```/g,'').trim();
+      parsed = JSON.parse(clean);
+    } catch(e){
+      log('JSON parse error — trying to extract...','wait');
+      const m = raw.match(/\{[\s\S]*\}/);
+      if(!m){ log('Could not parse response. Please try again.','err'); document.getElementById('gen-btn').disabled=false; return; }
+      parsed = JSON.parse(m[0]);
+    }
+
+    const files = parsed.files || [];
+    log(`Parsed ${files.length} files — building ZIP...`,'ok');
+
+    const zip = new JSZip();
+    const folder = zip.folder(kebab+'-adapter');
+
+    files.forEach(f => {
+      log('Adding: '+f.path,'ok');
+      folder.file(f.path, f.content);
+    });
+
+    log('Generating ZIP blob...','wait');
+    const blob = await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = kebab+'-adapter.zip';
+    a.click();
+    URL.revokeObjectURL(url);
+
+    log('✓ ZIP downloaded: '+kebab+'-adapter.zip','ok');
+    log('Unzip → edit application.yml → mvn spring-boot:run','ok');
+    document.getElementById('gen-btn').disabled=false;
+    document.getElementById('gen-btn').textContent='⬇ Download Again';
+
+  } catch(err){
+    log('Error: '+err.message,'err');
+    document.getElementById('gen-btn').disabled=false;
+  }
+}
+
+// init
+toggleAuth();
+toggleChain();
+updateSummary();
+</script>
+</body>
+</html>
